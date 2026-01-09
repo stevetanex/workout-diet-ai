@@ -1,17 +1,15 @@
 import streamlit as st
-
-from dotenv import load_dotenv
 import os
+import matplotlib.pyplot as plt
+from openai import OpenAI
 
-load_dotenv()
-api_key = os.getenv("OPENAI_API_KEY")
-
-
+# ---------------- CONFIG ----------------
 st.set_page_config(page_title="Fitness AI", layout="centered")
 
+# ---------------- LOGIN ----------------
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
-    
+
 if not st.session_state.logged_in:
     st.title("🔐 Login")
 
@@ -27,34 +25,32 @@ if not st.session_state.logged_in:
 
     st.stop()
 
+# ---------------- MAIN APP ----------------
 st.title("🏋️ Personalized Workout & Diet Planner")
 
 age = st.number_input("Age", 10, 80)
 gender = st.selectbox("Gender", ["Male", "Female"])
-height = st.number_input("Height (cm)")
-weight = st.number_input("Weight (kg)")
+height = st.number_input("Height (cm)", min_value=1)
+weight = st.number_input("Weight (kg)", min_value=1)
 goal = st.selectbox("Goal", ["Lose Weight", "Gain Muscle", "Stay Fit"])
 diet = st.selectbox("Diet Preference", ["Veg", "Non-Veg", "Eggetarian"])
 budget = st.selectbox("Budget", ["Low", "Medium"])
 equipment = st.selectbox("Equipment", ["None", "Dumbbells", "Gym"])
 time = st.selectbox("Workout Time", ["20 min", "30 min", "45 min"])
 
-# bmi logic
-st.markdown("bmi logic")
-if height > 0:
-    bmi = weight / ((height/100) ** 2)
-    st.write(f"### Your BMI: {bmi:.2f}")
+# ---------------- BMI ----------------
+bmi = weight / ((height / 100) ** 2)
+st.subheader("📏 BMI Analysis")
+st.write(f"**Your BMI:** {bmi:.2f}")
 
-    if bmi < 18.5:
-        st.write("Status: Underweight")
-    elif bmi < 25:
-        st.write("Status: Normal")
-    else:
-        st.write("Status: Overweight")
-st.subheader("🏋️ Workout Plan")
+if bmi < 18.5:
+    st.info("Status: Underweight")
+elif bmi < 25:
+    st.success("Status: Normal")
+else:
+    st.warning("Status: Overweight")
 
-#cloarie
-st.markdown("Calorie")
+# ---------------- CALORIES ----------------
 st.subheader("🔥 Daily Calorie Requirement")
 
 if gender == "Male":
@@ -68,8 +64,10 @@ elif goal == "Gain Muscle":
     calories += 300
 
 st.write(f"Estimated Daily Calories: **{calories} kcal**")
-# Workout Plan Logic
-st.markdown("Workout Plan Logic")
+
+# ---------------- WORKOUT ----------------
+st.subheader("🏋️ Workout Plan")
+
 if goal == "Lose Weight":
     st.write("""
     - Jumping Jacks – 3 sets  
@@ -87,9 +85,8 @@ else:
     - Yoga – 20 mins  
     - Stretching – 15 mins  
     """)
- #Weekly Plan
-st.markdown("Weekly Plan")
-   
+
+# ---------------- WEEKLY PLAN ----------------
 st.subheader("📅 Weekly Workout Plan")
 
 weekly_plan = {
@@ -104,27 +101,24 @@ weekly_plan = {
 
 for day, plan in weekly_plan.items():
     st.write(f"**{day}:** {plan}")
-    
-# Diet Plan Logic
-st.markdown("Diet Plan Logic")
+
+# ---------------- DIET ----------------
 st.subheader("🥗 Diet Plan")
 
 if diet == "Veg":
     st.write("""
     Breakfast: Oats + Fruits  
-    Lunch: Rice + Dal + Veg  
+    Lunch: Rice + Dal + Vegetables  
     Dinner: Roti + Sabzi  
     """)
 else:
     st.write("""
     Breakfast: Eggs + Toast  
     Lunch: Rice + Chicken  
-    Dinner: Roti + Veg  
+    Dinner: Roti + Vegetables  
     """)
 
-# Progress Chart
-import matplotlib.pyplot as plt
-
+# ---------------- CHART ----------------
 st.subheader("📊 Weekly Calories Burn Chart")
 
 days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -137,29 +131,27 @@ ax.set_ylabel("Calories Burned")
 
 st.pyplot(fig)
 
-
-# AI Explanation
+# ---------------- AI EXPLANATION ----------------
 st.subheader("🤖 AI Explanation")
 
-st.write(f"""
-This plan is generated based on your goal **{goal}**, BMI value, and diet preference.
-It is designed to be simple, affordable, and suitable for students.
-""")
-import openai
-import os
+api_key = st.secrets.get("OPENAI_API_KEY", None)
 
-openai.api_key = os.getenv("OPENAI_API_KEY")
+if api_key:
+    client = OpenAI(api_key=api_key)
 
-prompt = f"""
-User BMI: {bmi}
-Goal: {goal}
-Diet: {diet}
-Create a simple explanation for the fitness plan.
-"""
+    prompt = f"""
+    User BMI: {bmi:.2f}
+    Goal: {goal}
+    Diet Preference: {diet}
 
-response = openai.ChatCompletion.create(
-    model="gpt-3.5-turbo",
-    messages=[{"role": "user", "content": prompt}]
-)
+    Explain the fitness and diet plan in simple student-friendly language.
+    """
 
-st.write(response["choices"][0]["message"]["content"])
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}]
+    )
+
+    st.write(response.choices[0].message.content)
+else:
+    st.warning("AI explanation unavailable (API key not set)")
